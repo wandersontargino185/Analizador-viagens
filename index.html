@@ -43,7 +43,7 @@
 <body>
 <div class="container">
     <h1>📊 Analisador de Viagens TMS 
-        <button class="btn nav-btn" id="btnVoltarTMS">🚚 Ir para o TMS (Rotas)</button>
+        <button class="btn nav-btn" id="btnVoltarTMS">🚚 Voltar para o TMS Rotas</button>
     </h1>
     <div class="sub">Carregue o JSON exportado do TMS, analise, exclua viagens e gere relatório PDF.</div>
 
@@ -135,7 +135,7 @@
                 <td>${formatMoney(v.custoTotal || 0)}</td>
                 <td class="${(v.lucro||0) >= 0 ? 'positive' : 'negative'}">${formatMoney(v.lucro || 0)}</td>
                 <td><span class="badge ${v.formulaLucro === 'transp' ? 'badge-green' : 'badge-red'}">${v.formulaLucro === 'transp' ? 'Frete - Motorista' : 'Lucro Líquido'}</span></td>
-            </tr>
+            </table>
         `).join('');
         resultadosDiv.style.display = 'block';
         selectAllCheckbox.checked = false;
@@ -186,9 +186,10 @@
             selectAllCheckbox.checked = all.length === document.querySelectorAll('.viagem-checkbox:checked').length;
         }
     });
-    // Botão voltar para o TMS (abre nova aba)
+    
+    // ✅ Botão para voltar ao TMS Rotas (abre o site correto no GitHub Pages)
     document.getElementById('btnVoltarTMS').addEventListener('click', () => {
-        window.open("tms-rotas.html", "_blank");
+        window.open('https://wandersontargino185.github.io/tms-rotas/', '_blank');
     });
 </script>
 </body>
