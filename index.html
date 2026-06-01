@@ -3,194 +3,365 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>Analisador de Viagens TMS</title>
+    <title>TMS Completo + Analisador de Viagens</title>
+    <!-- Leaflet, routing, jsPDF -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; }
         body { background: #eef2f5; padding: 20px; }
-        .container { max-width: 1300px; margin: auto; background: white; border-radius: 32px; padding: 24px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); }
-        h1 { font-size: 1.8rem; color: #1a73e8; margin-bottom: 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
-        .sub { color: #5f6368; border-left: 4px solid #1a73e8; padding-left: 12px; margin-bottom: 24px; font-size: 0.9rem; }
+        .main-wrapper { max-width: 1400px; margin: auto; background: white; border-radius: 32px; padding: 20px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); }
+        .mode-bar { display: flex; gap: 12px; margin-bottom: 24px; border-bottom: 2px solid #e0e4e8; padding-bottom: 12px; flex-wrap: wrap; }
+        .mode-btn { background: #f1f3f4; border: none; padding: 10px 24px; border-radius: 40px; font-weight: 600; cursor: pointer; transition: 0.2s; font-size: 1rem; }
+        .mode-btn.active { background: #1a73e8; color: white; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+        .mode-btn:not(.active):hover { background: #e0e4e8; }
+        .section { display: none; animation: fade 0.25s ease; }
+        .section.active-section { display: block; }
+        @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+        /* TMS estilos originais (mantidos) */
+        h1 { font-size: 1.8rem; color: #1a73e8; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+        .sub { color: #5f6368; border-left: 4px solid #1a73e8; padding-left: 12px; margin-bottom: 20px; font-size: 0.9rem; }
+        .tabs { display: flex; gap: 10px; border-bottom: 1px solid #ddd; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab { padding: 8px 18px; border-radius: 40px; background: #f1f3f4; cursor: pointer; font-weight: 500; transition: 0.2s; }
+        .tab.active { background: #1a73e8; color: white; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+        .row > div { flex: 1; min-width: 150px; }
+        label { font-weight: 600; display: block; margin: 12px 0 6px; font-size: 0.85rem; color: #202124; }
+        input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid #dadce0; border-radius: 16px; font-size: 0.9rem; background: white; }
+        input:focus, textarea:focus, select:focus { border-color: #1a73e8; outline: none; box-shadow: 0 0 0 2px rgba(26,115,232,0.2); }
+        .btn { padding: 8px 16px; border: none; border-radius: 40px; font-weight: 600; cursor: pointer; background: #f1f3f4; color: #1a73e8; transition: 0.2s; display: inline-block; text-align: center; }
+        .btn-primary { background: #1a73e8; color: white; }
+        .btn-primary:hover { background: #1557b0; }
+        .btn-outline { border: 1.5px solid #1a73e8; background: white; }
+        .btn-outline:hover { background: #e8f0fe; }
+        .btn-secondary { background: #34a853; color: white; }
+        .btn-secondary:hover { background: #2c8e47; }
+        .btn-danger { background: #ea4335; color: white; }
+        .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+        .card { background: #f8f9fa; border-radius: 20px; padding: 16px; margin-top: 20px; }
+        .info-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e0e0e0; font-weight: 500; }
+        .info-item.total { font-size: 1.1rem; font-weight: bold; border-bottom: none; }
+        #map { height: 350px; width: 100%; border-radius: 20px; margin-top: 16px; background: #ccc; }
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #323232; color: white; padding: 8px 16px; border-radius: 40px; font-size: 0.8rem; opacity: 0; transition: 0.2s; pointer-events: none; z-index: 999; }
+        .flex-buttons { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 20px; border-radius: 28px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .close-modal { float: right; cursor: pointer; font-size: 1.5rem; }
+        .motorista-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; }
+        .help-button { position: fixed; bottom: 20px; right: 20px; background: #1a73e8; color: white; width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2); transition: 0.2s; z-index: 1100; border: none; }
+        .help-button:hover { background: #1557b0; transform: scale(1.05); }
+        .help-content h3 { margin-top: 16px; color: #1a73e8; }
+        .help-content p, .help-content li { font-size: 0.9rem; line-height: 1.4; }
+        .help-content ul { padding-left: 20px; margin: 8px 0; }
+        /* Analisador estilos */
         .upload-area { background: #f8f9fa; border: 2px dashed #dadce0; border-radius: 24px; padding: 32px; text-align: center; cursor: pointer; transition: 0.2s; margin-bottom: 24px; }
         .upload-area:hover { background: #f1f3f4; border-color: #1a73e8; }
         .upload-area input { display: none; }
-        .btn { padding: 8px 16px; border: none; border-radius: 40px; font-weight: 600; cursor: pointer; background: #1a73e8; color: white; display: inline-block; margin: 4px; }
-        .btn-outline { background: white; border: 1.5px solid #1a73e8; color: #1a73e8; }
-        .btn-danger { background: #ea4335; color: white; }
-        .btn-secondary { background: #34a853; color: white; }
-        .nav-btn { background: #34a853; }
-        .card { background: #f8f9fa; border-radius: 20px; padding: 16px; margin-bottom: 24px; }
         .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
         .stat-card { background: white; border-radius: 20px; padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border: 1px solid #ecedef; }
         .stat-number { font-size: 2rem; font-weight: 700; color: #1a73e8; }
         .stat-label { font-size: 0.8rem; color: #5f6368; margin-top: 8px; }
-        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        th, td { padding: 10px 6px; text-align: left; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
-        th { background: #f8f9fa; font-weight: 600; }
+        .ranking-list { list-style: none; }
+        .ranking-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .checkbox-col { width: 30px; text-align: center; }
         .positive { color: #1e8e3e; font-weight: 600; }
         .negative { color: #ea4335; font-weight: 600; }
         .badge { display: inline-block; padding: 4px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
         .badge-green { background: #e6f4ea; color: #1e8e3e; }
         .badge-red { background: #fce8e6; color: #ea4335; }
-        .ranking-list { list-style: none; }
-        .ranking-list li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
-        .footer { margin-top: 24px; font-size: 0.75rem; color: #aaa; text-align: center; }
+        @media print { .mode-bar, .help-button, .btn, .upload-area, .action-buttons, .footer { display: none; } .main-wrapper { padding: 0; } }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { padding: 10px 6px; text-align: left; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
+        th { background: #f8f9fa; font-weight: 600; }
         .action-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; justify-content: space-between; align-items: center; }
-        .checkbox-col { width: 30px; text-align: center; }
-        @media print { .upload-area, .action-buttons, .btn, .footer { display: none; } .container { box-shadow: none; padding: 10px; } body { background: white; padding: 0; } table { font-size: 10pt; } }
         @media (max-width: 700px) { .stats-grid { grid-template-columns: 1fr 1fr; } table { font-size: 0.7rem; } }
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>📊 Analisador de Viagens TMS 
-        <button class="btn nav-btn" id="btnVoltarTMS">🚚 Voltar para o TMS Rotas</button>
-    </h1>
-    <div class="sub">Carregue o JSON exportado do TMS, analise, exclua viagens e gere relatório PDF.</div>
-
-    <div class="upload-area" id="uploadArea">
-        <p>📂 Clique ou arraste o arquivo JSON aqui</p>
-        <input type="file" id="fileInput" accept=".json">
-        <button class="btn btn-outline" id="fileSelectBtn">Selecionar arquivo</button>
+<div class="main-wrapper">
+    <div class="mode-bar">
+        <button class="mode-btn active" data-mode="tms">🚚 Gestão de Transporte (TMS)</button>
+        <button class="mode-btn" data-mode="analisador">📊 Analisador de Viagens</button>
     </div>
 
-    <div id="resultados" style="display: none;">
-        <div class="action-buttons">
-            <div>
-                <button class="btn btn-danger" id="deleteSelectedBtn">🗑️ Excluir selecionadas</button>
-                <button class="btn btn-danger" id="deleteAllBtn">⚠️ Excluir todas</button>
+    <!-- SEÇÃO TMS (ORIGINAL) -->
+    <div id="tmsSection" class="section active-section">
+        <h1>📦 TMS Transportadora 
+            <button class="btn nav-btn" id="btnIrAnalisadorTMS">📊 Ir para Analisador de Viagens</button>
+        </h1>
+        <div class="sub">Gestão de viagens, motoristas, custos, lucro, mapa e romaneio PDF</div>
+
+        <div class="tabs">
+            <div class="tab active" data-tab="viagem">🚚 Viagem</div>
+            <div class="tab" data-tab="perfil">👥 Perfis</div>
+            <div class="tab" data-tab="motoristas">👨‍✈️ Motoristas</div>
+            <div class="tab" data-tab="historico">📋 Histórico</div>
+        </div>
+
+        <!-- ABA VIAGEM -->
+        <div id="tabViagem">
+            <div class="row">
+                <div><label>📍 Origem *</label><input type="text" id="origem" placeholder="Endereço de partida"></div>
+                <div><label>🏁 Destino *</label><input type="text" id="destino" placeholder="Endereço de chegada"></div>
             </div>
-            <div>
-                <button class="btn btn-secondary" id="printPdfBtn">🖨️ Baixar relatório em PDF</button>
+            <div class="row">
+                <div><label>📏 KM Rodado</label><input type="text" id="kmRodado" readonly placeholder="-- km"></div>
+                <div><label>⏱️ Tempo Estimado</label><input type="text" id="tempoEstimado" readonly placeholder="--"></div>
+            </div>
+            <div class="flex-buttons">
+                <button class="btn btn-outline btn-sm" id="calcularRotaBtn">🔄 Calcular Rota</button>
+                <button class="btn btn-outline btn-sm" id="abrirMapsBtn">🗺️ Abrir Rota no Google Maps</button>
+            </div>
+            <div id="map"></div>
+
+            <label>🛒 Mercadoria</label><input type="text" id="mercadoria" placeholder="Ex: Cimento 50kg">
+            <div class="row">
+                <div><label>👨‍✈️ Motorista</label>
+                    <input type="text" id="motorista" placeholder="Nome" list="motoristaList">
+                    <datalist id="motoristaList"></datalist>
+                </div>
+                <div><label>🚛 Placa</label><input type="text" id="placa" placeholder="ABC-1234"></div>
+            </div>
+            <div class="row">
+                <div><label>💰 Valor da Carga (R$)</label><input type="text" id="valorCarga" inputmode="decimal"></div>
+                <div><label>⚖️ Peso (KG)</label><input type="text" id="pesoCarga" inputmode="decimal"></div>
+                <div><label>💵 Valor do Frete (R$)</label><input type="text" id="valorFrete" inputmode="decimal"></div>
+            </div>
+            <label>💰 Custos (R$) – preencha apenas o que a transportadora paga</label>
+            <div class="row">
+                <div><input type="text" id="custoMotorista" placeholder="Motorista" inputmode="decimal"></div>
+                <div><input type="text" id="custoCombustivel" placeholder="Combustível" inputmode="decimal"></div>
+                <div><input type="text" id="custoPedagio" placeholder="Pedágio" inputmode="decimal"></div>
+                <div><input type="text" id="custoOutros" placeholder="Outros" inputmode="decimal"></div>
+            </div>
+            <label>📝 Observação</label><textarea id="observacao" rows="2"></textarea>
+
+            <div class="card">
+                <div class="info-item"><span>🚗 KM</span><span id="resKm">0</span></div>
+                <div class="info-item"><span>⏱️ Tempo</span><span id="resTempo">0h 00min</span></div>
+                <div class="info-item"><span>🧑‍✈️ Custo Motorista</span><span id="resCustoMotorista">R$ 0,00</span></div>
+                <div class="info-item"><span>⛽ Custo Combustível</span><span id="resCustoCombustivel">R$ 0,00</span></div>
+                <div class="info-item"><span>🛣️ Custo Pedágio</span><span id="resCustoPedagio">R$ 0,00</span></div>
+                <div class="info-item"><span>📦 Outros Custos</span><span id="resCustoOutros">R$ 0,00</span></div>
+                <div class="info-item total"><span>💰 Custo Total (Transportadora)</span><span id="resTotal">R$ 0,00</span></div>
+                <div class="info-item total" id="lucroLinha"><span>💵 Lucro da Transportadora</span><span id="resLucro">R$ 0,00</span></div>
+            </div>
+            <div class="flex-buttons">
+                <button class="btn btn-primary" id="salvarViagemBtn">💾 Salvar Viagem</button>
+                <button class="btn btn-secondary" id="gerarPdfAtualBtn">📄 Gerar PDF desta viagem</button>
             </div>
         </div>
 
-        <div class="stats-grid" id="statsGrid"></div>
-
-        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px;">
-            <div class="card" style="flex: 1;"><h3>🏆 Cargas mais lucrativas (Top 5)</h3><ul class="ranking-list" id="rankingLucro"></ul></div>
-            <div class="card" style="flex: 1;"><h3>📏 Viagens mais longas (Top 5)</h3><ul class="ranking-list" id="rankingKm"></ul></div>
-            <div class="card" style="flex: 1;"><h3>💰 Viagens com maiores custos (Top 5)</h3><ul class="ranking-list" id="rankingCusto"></ul></div>
+        <!-- ABA PERFIL -->
+        <div id="tabPerfil" style="display:none;">
+            <div class="row" style="align-items: flex-end;">
+                <div><label>Perfil ativo</label><select id="perfilSelect"></select></div>
+                <div><button class="btn btn-outline btn-sm" id="novoPerfilBtn">+ Novo Perfil</button></div>
+                <div><button class="btn btn-danger btn-sm" id="excluirPerfilBtn">🗑️ Excluir Perfil</button></div>
+            </div>
+            <div class="card">
+                <div class="row">
+                    <div><label>📐 Fórmula de lucro para este perfil:</label>
+                        <select id="formulaLucroSelect">
+                            <option value="transp">Lucro da Transportadora = Frete - Custo Motorista</option>
+                            <option value="liquido">Lucro Líquido = Frete - Custos Totais</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="info-item"><span>Exemplo:</span><span id="exemploFormula">Frete - Custo Motorista</span></div>
+                <p><strong>Perfil ativo:</strong> <span id="perfilAtivoNome"></span></p>
+                <p>Cada perfil pode ter sua própria regra de lucro. Ideal para diferentes contratos.</p>
+            </div>
         </div>
 
-        <div class="card">
-            <h3>📋 Tabela completa de viagens</h3>
-            <div style="overflow-x: auto;">
-                <table id="tabelaViagens">
-                    <thead>
-                        <tr><th class="checkbox-col"><input type="checkbox" id="selectAllCheckbox"></th><th>Data</th><th>Mercadoria</th><th>Origem → Destino</th><th>KM</th><th>Tempo</th><th>Frete (R$)</th><th>Custo Total (R$)</th><th>Lucro (R$)</th><th>Fórmula</th></tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
+        <!-- ABA MOTORISTAS -->
+        <div id="tabMotoristas" style="display:none;">
+            <div class="flex-buttons">
+                <button class="btn btn-primary btn-sm" id="novoMotoristaBtn">➕ Cadastrar Motorista</button>
             </div>
+            <div id="listaMotoristasCadastrados" class="card"></div>
+        </div>
+
+        <!-- ABA HISTÓRICO -->
+        <div id="tabHistorico" style="display:none;">
+            <div id="listaHistorico" class="card"></div>
+            <button class="btn btn-outline btn-sm" id="exportarHistoricoBtn">📁 Exportar Histórico (JSON)</button>
         </div>
     </div>
-    <div class="footer">Carregue o JSON exportado pelo TMS (botão "Exportar Histórico"). Dados manipulados localmente.</div>
+
+    <!-- SEÇÃO ANALISADOR (antes index2.html) -->
+    <div id="analisadorSection" class="section">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
+            <h2 style="color:#1a73e8;">📊 Analisador de Viagens TMS</h2>
+            <button class="btn btn-outline" id="btnVoltarTMSAnalisador">🚚 Voltar para Gestão TMS</button>
+        </div>
+        <div class="sub">Carregue o JSON exportado do TMS ou importe viagens atuais do perfil ativo para análise, relatórios e exclusão.</div>
+
+        <div class="upload-area" id="uploadAreaAnalisador">
+            <p>📂 Clique ou arraste o arquivo JSON aqui</p>
+            <input type="file" id="fileInputAnalisador" accept=".json">
+            <button class="btn btn-outline" id="fileSelectBtnAnalisador">Selecionar arquivo</button>
+            <button class="btn btn-primary" id="carregarTMSAtualBtn">📥 Carregar viagens do TMS (perfil ativo)</button>
+        </div>
+
+        <div id="resultadosAnalisador" style="display: none;">
+            <div class="action-buttons">
+                <div>
+                    <button class="btn btn-danger" id="deleteSelectedBtnAnalisador">🗑️ Excluir selecionadas</button>
+                    <button class="btn btn-danger" id="deleteAllBtnAnalisador">⚠️ Excluir todas</button>
+                </div>
+                <div>
+                    <button class="btn btn-secondary" id="printPdfBtnAnalisador">🖨️ Baixar relatório em PDF</button>
+                </div>
+            </div>
+
+            <div class="stats-grid" id="statsGridAnalisador"></div>
+
+            <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 24px;">
+                <div class="card" style="flex: 1;"><h3>🏆 Cargas mais lucrativas (Top 5)</h3><ul class="ranking-list" id="rankingLucroAnalisador"></ul></div>
+                <div class="card" style="flex: 1;"><h3>📏 Viagens mais longas (Top 5)</h3><ul class="ranking-list" id="rankingKmAnalisador"></ul></div>
+                <div class="card" style="flex: 1;"><h3>💰 Viagens com maiores custos (Top 5)</h3><ul class="ranking-list" id="rankingCustoAnalisador"></ul></div>
+            </div>
+
+            <div class="card">
+                <h3>📋 Tabela completa de viagens</h3>
+                <div style="overflow-x: auto;">
+                    <table id="tabelaViagensAnalisador">
+                        <thead>
+                            <tr><th class="checkbox-col"><input type="checkbox" id="selectAllAnalisador"></th><th>Data</th><th>Mercadoria</th><th>Origem → Destino</th><th>KM</th><th>Tempo</th><th>Frete (R$)</th><th>Custo Total (R$)</th><th>Lucro (R$)</th><th>Fórmula</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="footer" style="margin-top:16px; font-size:0.7rem; color:#aaa;">Analisador local: dados não afetam o TMS a menos que reimportados. Use "Carregar do TMS" para análise instantânea.</div>
+    </div>
 </div>
 
+<!-- Modais (Motorista + Ajuda) -->
+<div id="modalMotorista" class="modal"><div class="modal-content"><span class="close-modal">&times;</span><h3>Cadastrar Motorista</h3><label>Nome completo *</label><input type="text" id="motNome"><label>CPF</label><input type="text" id="motCpf"><label>CNH</label><input type="text" id="motCnh"><label>Telefone</label><input type="text" id="motTelefone"><label>Placa padrão</label><input type="text" id="motPlaca"><label>Valor padrão (R$/viagem)</label><input type="text" id="motValor" inputmode="decimal"><div class="flex-buttons" style="margin-top:16px;"><button class="btn btn-primary" id="salvarMotoristaBtn">Salvar</button><button class="btn btn-outline" id="cancelarMotoristaBtn">Cancelar</button></div></div></div>
+<div id="modalAjuda" class="modal"><div class="modal-content help-content"><span class="close-modal" id="closeAjuda">&times;</span><h2 style="color:#1a73e8;">❓ Como usar o sistema</h2><h3>1. Perfis</h3><p>Crie perfis para diferentes clientes, cada um com motoristas e viagens próprios.</p><h3>2. Cadastrar Motoristas</h3><p>Na aba Motoristas, cadastre os dados dos caminhoneiros.</p><h3>3. Registrar Viagem</h3><p>Preencha Origem/Destino, clique em Calcular Rota, preencha custos e salve.</p><h3>4. Analisador</h3><p>Vá ao Analisador e use "Carregar do TMS" para ver estatísticas e excluir viagens (localmente).</p><p style="margin-top:16px; text-align:center;"><button class="btn btn-primary" id="fecharAjudaBtn">Entendi</button></p></div></div>
+<div id="toastMsg" class="toast"></div>
+<button class="help-button" id="helpButton">❓</button>
+
 <script>
-    let viagensAtuais = [];
-    const fileInput = document.getElementById('fileInput');
-    const uploadArea = document.getElementById('uploadArea');
-    const resultadosDiv = document.getElementById('resultados');
-    const statsGrid = document.getElementById('statsGrid');
-    const rankingLucro = document.getElementById('rankingLucro');
-    const rankingKm = document.getElementById('rankingKm');
-    const rankingCusto = document.getElementById('rankingCusto');
-    const tabelaBody = document.querySelector('#tabelaViagens tbody');
-    const selectAllCheckbox = document.getElementById('selectAllCheckbox');
-
-    function formatMoney(value) { return 'R$ ' + value.toFixed(2).replace('.', ','); }
-
-    function atualizarInterface() {
-        if (!viagensAtuais.length) { resultadosDiv.style.display = 'none'; alert("Nenhuma viagem carregada."); return; }
-        const totalViagens = viagensAtuais.length;
-        const totalKm = viagensAtuais.reduce((s, v) => s + (parseFloat(v.km) || 0), 0);
-        const totalCusto = viagensAtuais.reduce((s, v) => s + (v.custoTotal || 0), 0);
-        const totalFrete = viagensAtuais.reduce((s, v) => s + (parseFloat(v.valorFrete) || 0), 0);
-        const totalLucro = totalFrete - totalCusto;
-        const lucroMedioKm = totalKm > 0 ? totalLucro / totalKm : 0;
-        statsGrid.innerHTML = `
-            <div class="stat-card"><div class="stat-number">${totalViagens}</div><div class="stat-label">Total de Viagens</div></div>
-            <div class="stat-card"><div class="stat-number">${totalKm.toFixed(0)} km</div><div class="stat-label">KM Rodados</div></div>
-            <div class="stat-card"><div class="stat-number">${formatMoney(totalFrete)}</div><div class="stat-label">Receita Total</div></div>
-            <div class="stat-card"><div class="stat-number">${formatMoney(totalCusto)}</div><div class="stat-label">Custo Total</div></div>
-            <div class="stat-card"><div class="stat-number ${totalLucro >= 0 ? 'positive' : 'negative'}">${formatMoney(totalLucro)}</div><div class="stat-label">Lucro Total</div></div>
-            <div class="stat-card"><div class="stat-number ${lucroMedioKm >= 0 ? 'positive' : 'negative'}">${formatMoney(lucroMedioKm)}/km</div><div class="stat-label">Lucro Médio por KM</div></div>
-        `;
-        const lucroRank = [...viagensAtuais].sort((a,b) => (b.lucro || 0) - (a.lucro || 0)).slice(0,5);
-        rankingLucro.innerHTML = lucroRank.map(v => `<li><span><strong>${v.mercadoria || 'Sem descrição'}</strong><br><small>${v.origem || ''} → ${v.destino || ''}</small></span><span class="${v.lucro >=0 ? 'positive' : 'negative'}">${formatMoney(v.lucro || 0)}</span></li>`).join('');
-        const kmRank = [...viagensAtuais].sort((a,b) => (parseFloat(b.km)||0) - (parseFloat(a.km)||0)).slice(0,5);
-        rankingKm.innerHTML = kmRank.map(v => `<li><span><strong>${v.mercadoria || 'Sem descrição'}</strong><br><small>${v.origem || ''} → ${v.destino || ''}</small></span><span>${parseFloat(v.km).toFixed(0)} km</span></li>`).join('');
-        const custoRank = [...viagensAtuais].sort((a,b) => (b.custoTotal||0) - (a.custoTotal||0)).slice(0,5);
-        rankingCusto.innerHTML = custoRank.map(v => `<li><span><strong>${v.mercadoria || 'Sem descrição'}</strong><br><small>${v.origem || ''} → ${v.destino || ''}</small></span><span class="negative">${formatMoney(v.custoTotal || 0)}</span></li>`).join('');
-        tabelaBody.innerHTML = viagensAtuais.map((v, idx) => `
-            <tr data-idx="${idx}">
-                <td class="checkbox-col"><input type="checkbox" class="viagem-checkbox" data-idx="${idx}"></td>
-                <td>${v.data || '-'}</td>
-                <td>${v.mercadoria || '-'}</td>
-                <td style="max-width: 250px;">${v.origem || ''} → ${v.destino || ''}</td>
-                <td>${parseFloat(v.km).toFixed(0)}</td>
-                <td>${v.tempo || '-'}</td>
-                <td>${formatMoney(parseFloat(v.valorFrete) || 0)}</td>
-                <td>${formatMoney(v.custoTotal || 0)}</td>
-                <td class="${(v.lucro||0) >= 0 ? 'positive' : 'negative'}">${formatMoney(v.lucro || 0)}</td>
-                <td><span class="badge ${v.formulaLucro === 'transp' ? 'badge-green' : 'badge-red'}">${v.formulaLucro === 'transp' ? 'Frete - Motorista' : 'Lucro Líquido'}</span></td>
-            </table>
-        `).join('');
-        resultadosDiv.style.display = 'block';
-        selectAllCheckbox.checked = false;
+    // --------------------- TMS GLOBAL DATA -------------------------
+    const { jsPDF } = window.jspdf;
+    let dados = {
+        perfis: { "Padrão": { viagens: [], motoristas: [], formulaLucro: "transp" } },
+        perfilAtual: "Padrão"
+    };
+    function carregarDadosTMS() {
+        const salvo = localStorage.getItem("tmsCompleto");
+        if (salvo) { dados = JSON.parse(salvo); for (let p in dados.perfis) if (!dados.perfis[p].formulaLucro) dados.perfis[p].formulaLucro = "transp"; }
+        else { dados.perfis["Padrão"].motoristas.push({ id: Date.now(), nome: "João Silva", cpf: "123.456.789-00", cnh: "SP123456", telefone: "(11) 98765-4321", placa: "BRA-2024", valorPadrao: "350,00" }); dados.perfis["Padrão"].formulaLucro = "transp"; salvarDadosTMS(); }
+        if (!dados.perfilAtual) dados.perfilAtual = "Padrão";
+        if (!dados.perfis[dados.perfilAtual]) dados.perfilAtual = "Padrão";
+        atualizarTudoTMS();
     }
+    function salvarDadosTMS() { localStorage.setItem("tmsCompleto", JSON.stringify(dados)); }
+    function mostrarToast(msg) { const toast = document.getElementById('toastMsg'); toast.textContent = msg; toast.style.opacity = '1'; setTimeout(() => toast.style.opacity = '0', 2500); }
+    function parseMoney(val) { if (!val) return 0; let s = val.toString().replace(/\./g, '').replace(',', '.'); return parseFloat(s) || 0; }
 
-    function excluirSelecionadas() {
-        const checkboxes = document.querySelectorAll('.viagem-checkbox:checked');
-        if (!checkboxes.length) { alert("Nenhuma viagem selecionada."); return; }
-        if (confirm(`Excluir ${checkboxes.length} viagem(ns)?`)) {
-            const indices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.idx)).sort((a,b)=>b-a);
-            indices.forEach(idx => viagensAtuais.splice(idx, 1));
-            atualizarInterface();
-        }
+    // TMS funções (resumidas mas completas)
+    let map, routingControl;
+    function initMapTMS() { map = L.map('map').setView([-14.235, -51.925], 4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map); }
+    async function calcularRotaTMS() { const origem = document.getElementById('origem').value.trim(), destino = document.getElementById('destino').value.trim(); if (!origem || !destino) { mostrarToast("Preencha origem e destino."); return; } mostrarToast("Buscando rota..."); try { const geoUrl = (addr) => `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(addr)}&limit=1`; const [origRes, destRes] = await Promise.all([fetch(geoUrl(origem)).then(r => r.json()), fetch(geoUrl(destino)).then(r => r.json())]); if (!origRes.length || !destRes.length) throw new Error("Endereço não encontrado"); const start = [parseFloat(origRes[0].lat), parseFloat(origRes[0].lon)]; const end = [parseFloat(destRes[0].lat), parseFloat(destRes[0].lon)]; const routeUrl = `https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson`; const routeRes = await fetch(routeUrl).then(r => r.json()); if (!routeRes.routes || !routeRes.routes.length) throw new Error("Rota não encontrada"); const route = routeRes.routes[0]; const distanciaKm = (route.distance / 1000).toFixed(1); const duracaoSeg = route.duration; const horas = Math.floor(duracaoSeg / 3600); const minutos = Math.floor((duracaoSeg % 3600) / 60); const duracaoTexto = `${horas}h ${minutos.toString().padStart(2,'0')}min`; document.getElementById('kmRodado').value = distanciaKm; document.getElementById('tempoEstimado').value = duracaoTexto; document.getElementById('resKm').innerText = distanciaKm; document.getElementById('resTempo').innerText = duracaoTexto; if (routingControl) map.removeControl(routingControl); routingControl = L.Routing.control({ waypoints: [L.latLng(start[0], start[1]), L.latLng(end[0], end[1])], router: L.Routing.osrmv1({ serviceUrl: 'https://router.project-osrm.org/route/v1' }), lineOptions: { styles: [{ color: '#1a73e8', weight: 5 }] }, show: false, addWaypoints: false, draggableWaypoints: false }).addTo(map); map.fitBounds(routingControl.getWaypoints().map(wp => wp.latLng)); mostrarToast(`Rota: ${distanciaKm} km, ${duracaoTexto}`); } catch (err) { mostrarToast("Erro: " + err.message); } }
+    function abrirGoogleMapsTMS() { const o = document.getElementById('origem').value.trim(), d = document.getElementById('destino').value.trim(); if (!o || !d) { mostrarToast("Preencha origem e destino."); return; } window.open(`https://www.google.com/maps/dir/${encodeURIComponent(o)}/${encodeURIComponent(d)}`, '_blank'); }
+    function calcularFinanceiroTMS() { const custoMotorista = parseMoney(document.getElementById('custoMotorista').value); const custoCombustivel = parseMoney(document.getElementById('custoCombustivel').value); const custoPedagio = parseMoney(document.getElementById('custoPedagio').value); const custoOutros = parseMoney(document.getElementById('custoOutros').value); const frete = parseMoney(document.getElementById('valorFrete').value); const totalCusto = custoMotorista + custoCombustivel + custoPedagio + custoOutros; const formula = dados.perfis[dados.perfilAtual]?.formulaLucro || "transp"; let lucro = formula === "transp" ? frete - custoMotorista : frete - totalCusto; document.getElementById('resCustoMotorista').innerHTML = `R$ ${custoMotorista.toFixed(2).replace('.',',')}`; document.getElementById('resCustoCombustivel').innerHTML = `R$ ${custoCombustivel.toFixed(2).replace('.',',')}`; document.getElementById('resCustoPedagio').innerHTML = `R$ ${custoPedagio.toFixed(2).replace('.',',')}`; document.getElementById('resCustoOutros').innerHTML = `R$ ${custoOutros.toFixed(2).replace('.',',')}`; document.getElementById('resTotal').innerHTML = `R$ ${totalCusto.toFixed(2).replace('.',',')}`; const lucroSpan = document.getElementById('resLucro'); lucroSpan.innerHTML = `R$ ${lucro.toFixed(2).replace('.',',')}`; lucroSpan.style.color = lucro >= 0 ? '#1e8e3e' : '#ea4335'; }
+    function getDadosViagem() { const custoMotorista = parseMoney(document.getElementById('custoMotorista').value); const custoCombustivel = parseMoney(document.getElementById('custoCombustivel').value); const custoPedagio = parseMoney(document.getElementById('custoPedagio').value); const custoOutros = parseMoney(document.getElementById('custoOutros').value); const totalCusto = custoMotorista + custoCombustivel + custoPedagio + custoOutros; const frete = parseMoney(document.getElementById('valorFrete').value); const formula = dados.perfis[dados.perfilAtual]?.formulaLucro || "transp"; const lucro = formula === "transp" ? frete - custoMotorista : frete - totalCusto; return { id: Date.now(), data: new Date().toLocaleString('pt-BR'), origem: document.getElementById('origem').value, destino: document.getElementById('destino').value, km: document.getElementById('kmRodado').value, tempo: document.getElementById('tempoEstimado').value, mercadoria: document.getElementById('mercadoria').value, motoristaNome: document.getElementById('motorista').value, placa: document.getElementById('placa').value, valorCarga: document.getElementById('valorCarga').value, peso: document.getElementById('pesoCarga').value, valorFrete: document.getElementById('valorFrete').value, custoMotorista, custoCombustivel, custoPedagio, custoOutros, custoTotal: totalCusto, lucro, formulaLucro: formula, observacao: document.getElementById('observacao').value }; }
+    function salvarViagemTMS() { const viagem = getDadosViagem(); if (!viagem.origem || !viagem.destino) { mostrarToast("Preencha origem e destino."); return; } dados.perfis[dados.perfilAtual].viagens.unshift(viagem); salvarDadosTMS(); mostrarToast("Viagem salva!"); ['mercadoria', 'valorCarga', 'pesoCarga', 'valorFrete', 'observacao', 'custoMotorista', 'custoCombustivel', 'custoPedagio', 'custoOutros'].forEach(id => document.getElementById(id).value = ''); calcularFinanceiroTMS(); renderizarHistoricoTMS(); }
+    function gerarPDFTMS(viagem) { const doc = new jsPDF(); doc.setFontSize(20); doc.setTextColor(26,115,232); doc.text("ROMANEIO DE TRANSPORTE", 14, 22); doc.setFontSize(9); doc.text(`Emissão: ${new Date().toLocaleString('pt-BR')}`, 14, 32); doc.line(14,36,200,36); let y=48; const left=14, right=110; const addField = (label, value) => { doc.setFontSize(10); doc.setTextColor(0,0,0); doc.text(label+":", left, y); const lines = doc.splitTextToSize(value || "-", 80); doc.text(lines, right, y); return y + (lines.length * 6); }; y = addField("Mercadoria", viagem.mercadoria); y = addField("Motorista / Placa", `${viagem.motoristaNome} - ${viagem.placa}`); y = addField("Rota", `${viagem.origem} → ${viagem.destino}`); y = addField("Distância", `${viagem.km} km - ${viagem.tempo}`); y = addField("Frete", `R$ ${(parseFloat(viagem.valorFrete)||0).toFixed(2).replace('.',',')}`); y += 6; doc.text("CUSTOS", left, y); y+=4; const custos = [["Motorista", viagem.custoMotorista], ["Combustível", viagem.custoCombustivel], ["Pedágio", viagem.custoPedagio], ["Outros", viagem.custoOutros]]; custos.forEach(([desc,val]) => { doc.text(desc, left, y); doc.text(`${val.toFixed(2).replace('.',',')}`, right, y); y+=5; }); doc.text("CUSTO TOTAL", left, y); doc.text(`${viagem.custoTotal.toFixed(2).replace('.',',')}`, right, y); y+=6; doc.text(`LUCRO (${viagem.formulaLucro === "transp" ? "Frete - Motorista" : "Líquido"})`, left, y); doc.setTextColor(viagem.lucro >= 0 ? 30 : 200, viagem.lucro >= 0 ? 150 : 70, 70); doc.text(`${viagem.lucro.toFixed(2).replace('.',',')}`, right, y); doc.save(`romaneio_${viagem.mercadoria || 'viagem'}_${viagem.id}.pdf`); mostrarToast("PDF gerado!"); }
+    function renderizarHistoricoTMS() { const viagens = dados.perfis[dados.perfilAtual]?.viagens || []; const container = document.getElementById("listaHistorico"); if (viagens.length === 0) { container.innerHTML = "<p>Nenhuma viagem salva neste perfil.</p>"; return; } container.innerHTML = viagens.map(v => `<div class="card" style="margin-bottom:12px;"><div class="info-item"><span>📅 ${v.data}</span><span>${v.mercadoria || '---'}</span></div><div class="info-item"><span>📍 ${v.origem} → ${v.destino}</span><span>${v.km} km / ${v.tempo}</span></div><div class="info-item"><span>💰 Custo Total</span><span>R$ ${v.custoTotal.toFixed(2).replace('.',',')}</span></div><div class="info-item"><span>💵 Lucro</span><span style="color:${v.lucro>=0?'#1e8e3e':'#ea4335'}">R$ ${v.lucro.toFixed(2).replace('.',',')}</span></div><button class="btn btn-secondary btn-sm" onclick="window.gerarPDFTMSById(${v.id})">📄 Gerar PDF</button></div>`).join(''); }
+    window.gerarPDFTMSById = function(id) { const viagem = dados.perfis[dados.perfilAtual].viagens.find(v => v.id === id); if (viagem) gerarPDFTMS(viagem); };
+    function atualizarTudoTMS() { atualizarSelectPerfilTMS(); atualizarDatalistMotoristasTMS(); renderizarListaMotoristasTMS(); renderizarHistoricoTMS(); calcularFinanceiroTMS(); }
+    function atualizarSelectPerfilTMS() { const select = document.getElementById("perfilSelect"); select.innerHTML = ""; Object.keys(dados.perfis).forEach(nome => { const opt = document.createElement("option"); opt.value = nome; opt.textContent = nome; if (nome === dados.perfilAtual) opt.selected = true; select.appendChild(opt); }); document.getElementById("perfilAtivoNome").innerText = dados.perfilAtual; document.getElementById("formulaLucroSelect").value = dados.perfis[dados.perfilAtual].formulaLucro || "transp"; atualizarExemploFormulaTMS(); }
+    function atualizarExemploFormulaTMS() { const formula = dados.perfis[dados.perfilAtual].formulaLucro; document.getElementById("exemploFormula").innerText = formula === "transp" ? "Frete - Custo Motorista" : "Frete - Custos Totais"; calcularFinanceiroTMS(); }
+    function trocarPerfilTMS(nome) { if (dados.perfis[nome]) { dados.perfilAtual = nome; salvarDadosTMS(); atualizarTudoTMS(); mostrarToast(`Perfil alterado para "${nome}"`); } }
+    function criarPerfilTMS() { let nome = prompt("Nome do novo perfil:"); if (nome && !dados.perfis[nome]) { dados.perfis[nome] = { viagens: [], motoristas: [], formulaLucro: "transp" }; dados.perfilAtual = nome; salvarDadosTMS(); atualizarTudoTMS(); mostrarToast(`Perfil "${nome}" criado`); } else if (nome) alert("Perfil já existe!"); }
+    function excluirPerfilAtualTMS() { if (Object.keys(dados.perfis).length === 1) { alert("Deve ter pelo menos um perfil."); return; } if (confirm(`Excluir perfil "${dados.perfilAtual}"?`)) { delete dados.perfis[dados.perfilAtual]; dados.perfilAtual = Object.keys(dados.perfis)[0]; salvarDadosTMS(); atualizarTudoTMS(); mostrarToast("Perfil removido"); } }
+    function atualizarDatalistMotoristasTMS() { const motoristas = dados.perfis[dados.perfilAtual]?.motoristas || []; document.getElementById("motoristaList").innerHTML = motoristas.map(m => `<option value="${m.nome}">`).join(""); const input = document.getElementById("motorista"); input.removeEventListener("change", preencherMotoristaTMS); input.addEventListener("change", preencherMotoristaTMS); }
+    function preencherMotoristaTMS() { const motorista = dados.perfis[dados.perfilAtual].motoristas.find(m => m.nome === this.value); if (motorista) { document.getElementById("placa").value = motorista.placa || ""; if (motorista.valorPadrao) { document.getElementById("custoMotorista").value = motorista.valorPadrao; calcularFinanceiroTMS(); } } }
+    function renderizarListaMotoristasTMS() { const motoristas = dados.perfis[dados.perfilAtual]?.motoristas || []; const container = document.getElementById("listaMotoristasCadastrados"); if (motoristas.length === 0) { container.innerHTML = "<p>Nenhum motorista cadastrado.</p>"; return; } container.innerHTML = motoristas.map(m => `<div class="motorista-item"><div><strong>${m.nome}</strong><br>${m.cpf || '---'} | ${m.cnh || '---'}<br>${m.telefone || ''}</div><div><button class="btn btn-outline btn-sm editar-motorista" data-id="${m.id}">✏️</button><button class="btn btn-danger btn-sm excluir-motorista" data-id="${m.id}">🗑️</button></div></div>`).join(""); document.querySelectorAll(".editar-motorista").forEach(btn => btn.addEventListener("click", () => editarMotoristaTMS(parseInt(btn.dataset.id)))); document.querySelectorAll(".excluir-motorista").forEach(btn => btn.addEventListener("click", () => excluirMotoristaTMS(parseInt(btn.dataset.id)))); }
+    function abrirModalMotoristaTMS(motorista = null) { const modal = document.getElementById("modalMotorista"); document.getElementById("motNome").value = motorista ? motorista.nome : ""; document.getElementById("motCpf").value = motorista ? motorista.cpf : ""; document.getElementById("motCnh").value = motorista ? motorista.cnh : ""; document.getElementById("motTelefone").value = motorista ? motorista.telefone : ""; document.getElementById("motPlaca").value = motorista ? motorista.placa : ""; document.getElementById("motValor").value = motorista ? motorista.valorPadrao : ""; modal.dataset.editId = motorista ? motorista.id : ""; modal.style.display = "flex"; }
+    function fecharModalMotoristaTMS() { document.getElementById("modalMotorista").style.display = "none"; }
+    function salvarMotoristaTMS() { const nome = document.getElementById("motNome").value.trim(); if (!nome) { alert("Nome obrigatório"); return; } const motorista = { id: parseInt(document.getElementById("modalMotorista").dataset.editId) || Date.now(), nome, cpf: document.getElementById("motCpf").value, cnh: document.getElementById("motCnh").value, telefone: document.getElementById("motTelefone").value, placa: document.getElementById("motPlaca").value, valorPadrao: document.getElementById("motValor").value }; const motoristas = dados.perfis[dados.perfilAtual].motoristas; const idx = motoristas.findIndex(m => m.id === motorista.id); if (idx !== -1) motoristas[idx] = motorista; else motoristas.push(motorista); salvarDadosTMS(); fecharModalMotoristaTMS(); renderizarListaMotoristasTMS(); atualizarDatalistMotoristasTMS(); mostrarToast("Motorista salvo"); }
+    function excluirMotoristaTMS(id) { if (confirm("Remover motorista?")) { dados.perfis[dados.perfilAtual].motoristas = dados.perfis[dados.perfilAtual].motoristas.filter(m => m.id !== id); salvarDadosTMS(); renderizarListaMotoristasTMS(); atualizarDatalistMotoristasTMS(); mostrarToast("Motorista removido"); } }
+    function editarMotoristaTMS(id) { const motorista = dados.perfis[dados.perfilAtual].motoristas.find(m => m.id === id); if (motorista) abrirModalMotoristaTMS(motorista); }
+    function exportarHistoricoJSON() { const blob = new Blob([JSON.stringify(dados.perfis[dados.perfilAtual].viagens, null, 2)], {type: "application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `historico_${dados.perfilAtual}.json`; a.click(); URL.revokeObjectURL(url); mostrarToast("Histórico exportado"); }
+    function trocarAbaTMS(abaId) { document.querySelectorAll('[id^="tab"]').forEach(el => el.style.display = 'none'); document.getElementById(`tab${abaId.charAt(0).toUpperCase() + abaId.slice(1)}`).style.display = 'block'; document.querySelectorAll('.tab').forEach(t => t.classList.remove('active')); document.querySelector(`.tab[data-tab="${abaId}"]`).classList.add('active'); if (abaId === 'historico') renderizarHistoricoTMS(); if (abaId === 'motoristas') renderizarListaMotoristasTMS(); }
+    function trocarModo(modo) { document.querySelectorAll('.section').forEach(s => s.classList.remove('active-section')); if (modo === 'tms') document.getElementById('tmsSection').classList.add('active-section'); else document.getElementById('analisadorSection').classList.add('active-section'); document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active')); document.querySelector(`.mode-btn[data-mode="${modo}"]`).classList.add('active'); if (modo === 'tms' && map) setTimeout(() => map.invalidateSize(), 100); }
+
+    // --------------------- ANALISADOR ---------------------
+    let viagensAtuaisAnalisador = [];
+    function formatMoneyAna(value) { return 'R$ ' + value.toFixed(2).replace('.', ','); }
+    function atualizarInterfaceAnalisador() {
+        if (!viagensAtuaisAnalisador.length) { document.getElementById('resultadosAnalisador').style.display = 'none'; alert("Nenhuma viagem carregada no analisador."); return; }
+        const total = viagensAtuaisAnalisador.length, totalKm = viagensAtuaisAnalisador.reduce((s,v)=> s+(parseFloat(v.km)||0),0), totalCusto = viagensAtuaisAnalisador.reduce((s,v)=> s+(v.custoTotal||0),0), totalFrete = viagensAtuaisAnalisador.reduce((s,v)=> s+(parseFloat(v.valorFrete)||0),0), totalLucro = totalFrete - totalCusto, lucroMedioKm = totalKm>0 ? totalLucro/totalKm : 0;
+        document.getElementById('statsGridAnalisador').innerHTML = `<div class="stat-card"><div class="stat-number">${total}</div><div class="stat-label">Viagens</div></div><div class="stat-card"><div class="stat-number">${totalKm.toFixed(0)} km</div><div class="stat-label">KM Rodados</div></div><div class="stat-card"><div class="stat-number">${formatMoneyAna(totalFrete)}</div><div class="stat-label">Receita Total</div></div><div class="stat-card"><div class="stat-number">${formatMoneyAna(totalCusto)}</div><div class="stat-label">Custo Total</div></div><div class="stat-card"><div class="stat-number ${totalLucro>=0?'positive':'negative'}">${formatMoneyAna(totalLucro)}</div><div class="stat-label">Lucro Total</div></div><div class="stat-card"><div class="stat-number ${lucroMedioKm>=0?'positive':'negative'}">${formatMoneyAna(lucroMedioKm)}/km</div><div class="stat-label">Lucro Médio/KM</div></div>`;
+        const lucroRank = [...viagensAtuaisAnalisador].sort((a,b)=> (b.lucro||0)-(a.lucro||0)).slice(0,5);
+        document.getElementById('rankingLucroAnalisador').innerHTML = lucroRank.map(v=>`<li><span><strong>${v.mercadoria||'Sem descrição'}</strong><br><small>${v.origem||''} → ${v.destino||''}</small></span><span class="${v.lucro>=0?'positive':'negative'}">${formatMoneyAna(v.lucro||0)}</span></li>`).join('');
+        const kmRank = [...viagensAtuaisAnalisador].sort((a,b)=> (parseFloat(b.km)||0)-(parseFloat(a.km)||0)).slice(0,5);
+        document.getElementById('rankingKmAnalisador').innerHTML = kmRank.map(v=>`<li><span><strong>${v.mercadoria||'Sem descrição'}</strong><br><small>${v.origem||''} → ${v.destino||''}</small></span><span>${parseFloat(v.km).toFixed(0)} km</span></li>`).join('');
+        const custoRank = [...viagensAtuaisAnalisador].sort((a,b)=> (b.custoTotal||0)-(a.custoTotal||0)).slice(0,5);
+        document.getElementById('rankingCustoAnalisador').innerHTML = custoRank.map(v=>`<li><span><strong>${v.mercadoria||'Sem descrição'}</strong><br><small>${v.origem||''} → ${v.destino||''}</small></span><span class="negative">${formatMoneyAna(v.custoTotal||0)}</span></li>`).join('');
+        const tbody = document.querySelector('#tabelaViagensAnalisador tbody'); tbody.innerHTML = viagensAtuaisAnalisador.map((v,idx)=>`<tr data-idx="${idx}"><td class="checkbox-col"><input type="checkbox" class="viagem-checkbox-analisador" data-idx="${idx}"></td><td>${v.data||'-'}</td><td>${v.mercadoria||'-'}</td><td style="max-width:250px;">${v.origem||''} → ${v.destino||''}</td><td>${parseFloat(v.km).toFixed(0)}</td><td>${v.tempo||'-'}</td><td>${formatMoneyAna(parseFloat(v.valorFrete)||0)}</td><td>${formatMoneyAna(v.custoTotal||0)}</td><td class="${(v.lucro||0)>=0?'positive':'negative'}">${formatMoneyAna(v.lucro||0)}</td><td><span class="badge ${v.formulaLucro==='transp'?'badge-green':'badge-red'}">${v.formulaLucro==='transp'?'Frete - Motorista':'Lucro Líquido'}</span></td></tr>`).join('');
+        document.getElementById('resultadosAnalisador').style.display = 'block'; document.getElementById('selectAllAnalisador').checked = false;
     }
-    function excluirTodas() { if (viagensAtuais.length && confirm(`Excluir TODAS as ${viagensAtuais.length} viagens?`)) { viagensAtuais = []; atualizarInterface(); } }
-    function gerarPDF() { window.print(); }
-    function carregarArquivo(file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            try {
-                const dados = JSON.parse(e.target.result);
-                let viagens = Array.isArray(dados) ? dados : (dados.viagens && Array.isArray(dados.viagens) ? dados.viagens : null);
-                if (!viagens || !viagens.length) throw new Error("Nenhuma viagem encontrada");
-                viagensAtuais = viagens;
-                atualizarInterface();
-            } catch (err) { alert("Erro: " + err.message); }
-        };
-        reader.readAsText(file);
+    function excluirSelecionadasAnalisador() { const checkboxes = document.querySelectorAll('.viagem-checkbox-analisador:checked'); if (!checkboxes.length) { alert("Nenhuma selecionada."); return; } if (confirm(`Excluir ${checkboxes.length} viagem(ns)?`)) { const indices = Array.from(checkboxes).map(cb=>parseInt(cb.dataset.idx)).sort((a,b)=>b-a); indices.forEach(idx=>viagensAtuaisAnalisador.splice(idx,1)); atualizarInterfaceAnalisador(); } }
+    function excluirTodasAnalisador() { if (viagensAtuaisAnalisador.length && confirm(`Excluir TODAS as ${viagensAtuaisAnalisador.length} viagens?`)) { viagensAtuaisAnalisador = []; atualizarInterfaceAnalisador(); } }
+    function gerarPDFAnalisador() { window.print(); }
+    function carregarArquivoAnalisador(file) { const reader = new FileReader(); reader.onload = (e) => { try { const json = JSON.parse(e.target.result); let viagens = Array.isArray(json) ? json : (json.viagens ? json.viagens : null); if (!viagens || !viagens.length) throw new Error("Sem viagens"); viagensAtuaisAnalisador = viagens; atualizarInterfaceAnalisador(); } catch(err) { alert("Erro: "+err.message); } }; reader.readAsText(file); }
+    function carregarDoTMSAtual() { const perfil = dados.perfilAtual; const viagens = dados.perfis[perfil]?.viagens || []; if (!viagens.length) { alert("Não há viagens no perfil atual do TMS."); return; } viagensAtuaisAnalisador = JSON.parse(JSON.stringify(viagens)); atualizarInterfaceAnalisador(); mostrarToast(`Carregadas ${viagensAtuaisAnalisador.length} viagens do perfil "${perfil}".`); }
+
+    // EVENTOS GERAIS E INICIALIZAÇÃO
+    function initAll() {
+        initMapTMS();
+        carregarDadosTMS();
+        trocarAbaTMS('viagem');
+        // TMS event listeners
+        document.getElementById('calcularRotaBtn').addEventListener('click', calcularRotaTMS);
+        document.getElementById('abrirMapsBtn').addEventListener('click', abrirGoogleMapsTMS);
+        document.getElementById('salvarViagemBtn').addEventListener('click', salvarViagemTMS);
+        document.getElementById('gerarPdfAtualBtn').addEventListener('click', () => gerarPDFTMS(getDadosViagem()));
+        document.getElementById('novoPerfilBtn').addEventListener('click', criarPerfilTMS);
+        document.getElementById('excluirPerfilBtn').addEventListener('click', excluirPerfilAtualTMS);
+        document.getElementById('perfilSelect').addEventListener('change', (e) => trocarPerfilTMS(e.target.value));
+        document.getElementById('formulaLucroSelect').addEventListener('change', (e) => { dados.perfis[dados.perfilAtual].formulaLucro = e.target.value; salvarDadosTMS(); atualizarExemploFormulaTMS(); calcularFinanceiroTMS(); mostrarToast("Fórmula atualizada"); });
+        document.getElementById('novoMotoristaBtn').addEventListener('click', () => abrirModalMotoristaTMS(null));
+        document.getElementById('salvarMotoristaBtn').addEventListener('click', salvarMotoristaTMS);
+        document.getElementById('cancelarMotoristaBtn').addEventListener('click', fecharModalMotoristaTMS);
+        document.querySelector('#modalMotorista .close-modal').addEventListener('click', fecharModalMotoristaTMS);
+        document.getElementById('exportarHistoricoBtn').addEventListener('click', exportarHistoricoJSON);
+        document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', () => trocarAbaTMS(tab.dataset.tab)));
+        ['custoMotorista','custoCombustivel','custoPedagio','custoOutros','valorFrete'].forEach(id => document.getElementById(id).addEventListener('input', calcularFinanceiroTMS));
+        document.getElementById('helpButton').addEventListener('click', () => document.getElementById('modalAjuda').style.display = 'flex');
+        document.getElementById('closeAjuda').addEventListener('click', () => document.getElementById('modalAjuda').style.display = 'none');
+        document.getElementById('fecharAjudaBtn').addEventListener('click', () => document.getElementById('modalAjuda').style.display = 'none');
+        window.addEventListener('click', (e) => { if (e.target === document.getElementById('modalAjuda')) document.getElementById('modalAjuda').style.display = 'none'; });
+        // Navegação entre modos
+        document.getElementById('btnIrAnalisadorTMS').addEventListener('click', () => trocarModo('analisador'));
+        document.getElementById('btnVoltarTMSAnalisador').addEventListener('click', () => trocarModo('tms'));
+        document.querySelectorAll('.mode-btn').forEach(btn => btn.addEventListener('click', (e) => trocarModo(btn.dataset.mode)));
+        // Analisador listeners
+        const fileInputAna = document.getElementById('fileInputAnalisador');
+        document.getElementById('fileSelectBtnAnalisador').addEventListener('click', () => fileInputAna.click());
+        document.getElementById('uploadAreaAnalisador').addEventListener('dragover', (e) => { e.preventDefault(); document.getElementById('uploadAreaAnalisador').style.background = '#e8f0fe'; });
+        document.getElementById('uploadAreaAnalisador').addEventListener('dragleave', () => document.getElementById('uploadAreaAnalisador').style.background = '#f8f9fa');
+        document.getElementById('uploadAreaAnalisador').addEventListener('drop', (e) => { e.preventDefault(); document.getElementById('uploadAreaAnalisador').style.background = '#f8f9fa'; const file = e.dataTransfer.files[0]; if (file && file.type === 'application/json') carregarArquivoAnalisador(file); else alert("JSON esperado"); });
+        fileInputAna.addEventListener('change', () => { if (fileInputAna.files.length) carregarArquivoAnalisador(fileInputAna.files[0]); });
+        document.getElementById('carregarTMSAtualBtn').addEventListener('click', carregarDoTMSAtual);
+        document.getElementById('deleteSelectedBtnAnalisador').addEventListener('click', excluirSelecionadasAnalisador);
+        document.getElementById('deleteAllBtnAnalisador').addEventListener('click', excluirTodasAnalisador);
+        document.getElementById('printPdfBtnAnalisador').addEventListener('click', gerarPDFAnalisador);
+        document.getElementById('selectAllAnalisador').addEventListener('change', (e) => { document.querySelectorAll('.viagem-checkbox-analisador').forEach(cb => cb.checked = e.target.checked); });
+        document.addEventListener('change', (e) => { if (e.target.classList && e.target.classList.contains('viagem-checkbox-analisador')) { const all = document.querySelectorAll('.viagem-checkbox-analisador'); document.getElementById('selectAllAnalisador').checked = all.length === document.querySelectorAll('.viagem-checkbox-analisador:checked').length; } });
     }
-    fileInput.addEventListener('change', () => { if (fileInput.files.length) carregarArquivo(fileInput.files[0]); });
-    document.getElementById('fileSelectBtn').addEventListener('click', () => fileInput.click());
-    uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.style.background = '#e8f0fe'; });
-    uploadArea.addEventListener('dragleave', () => { uploadArea.style.background = '#f8f9fa'; });
-    uploadArea.addEventListener('drop', (e) => {
-        e.preventDefault();
-        uploadArea.style.background = '#f8f9fa';
-        const file = e.dataTransfer.files[0];
-        if (file && file.type === 'application/json') carregarArquivo(file);
-        else alert("Arquivo .json esperado");
-    });
-    document.getElementById('deleteSelectedBtn').addEventListener('click', excluirSelecionadas);
-    document.getElementById('deleteAllBtn').addEventListener('click', excluirTodas);
-    document.getElementById('printPdfBtn').addEventListener('click', gerarPDF);
-    selectAllCheckbox.addEventListener('change', (e) => { document.querySelectorAll('.viagem-checkbox').forEach(cb => cb.checked = e.target.checked); });
-    document.addEventListener('change', (e) => {
-        if (e.target.classList && e.target.classList.contains('viagem-checkbox')) {
-            const all = document.querySelectorAll('.viagem-checkbox');
-            selectAllCheckbox.checked = all.length === document.querySelectorAll('.viagem-checkbox:checked').length;
-        }
-    });
-    
-    // ✅ Botão para voltar ao TMS Rotas (abre o site correto no GitHub Pages)
-    document.getElementById('btnVoltarTMS').addEventListener('click', () => {
-        window.open('https://wandersontargino185.github.io/tms-rotas/', '_blank');
-    });
+    initAll();
 </script>
 </body>
 </html>
